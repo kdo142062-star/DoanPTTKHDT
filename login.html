@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập quản trị | CyberHub</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body class="login-page" data-page="admin-login">
+  <main class="login-card">
+    <a class="brand login-brand" href="login.html">
+      <span class="brand-mark">C</span>
+      <span>CYBER<span class="brand-light">HUB</span><small>INTERNET CAFE</small></span>
+    </a>
+    <p class="eyebrow">KHU VỰC QUẢN TRỊ</p>
+    <h1>Đăng nhập</h1>
+    <p class="login-description">Đăng nhập để quản lý hoạt động CyberHub.</p>
+    <form id="admin-login-form" class="login-form">
+      <label class="form-label" for="admin-username">Tên đăng nhập
+        <input id="admin-username" name="username" type="text" autocomplete="username" required autofocus>
+      </label>
+      <label class="form-label" for="admin-password">Mật khẩu
+        <input id="admin-password" name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p class="form-error" id="admin-login-error" role="alert"></p>
+      <button class="button button-primary full-width" type="submit">Đăng nhập quản trị <span>→</span></button>
+    </form>
+    <a class="login-member-link" href="/user.html">Đi đến khu vực hội viên</a>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

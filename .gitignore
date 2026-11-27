@@ -1,0 +1,4 @@
+node_modules/
+uploads/
+admin-auth.local.json
+npm-debug.log*
