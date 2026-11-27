@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Đăng nhập quản trị | CyberHub</title>
-  <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="/shared/styles.css">
+  <script src="/shared/common.js" defer></script>
+  <script src="/admin/app.js" defer></script>
 </head>
 <body class="login-page" data-page="admin-login">
   <main class="login-card">
-    <a class="brand login-brand" href="login.html">
+    <a class="brand login-brand" href="/admin/login">
       <span class="brand-mark">C</span>
       <span>CYBER<span class="brand-light">HUB</span><small>INTERNET CAFE</small></span>
     </a>
@@ -26,7 +27,7 @@
       <p class="form-error" id="admin-login-error" role="alert"></p>
       <button class="button button-primary full-width" type="submit">Đăng nhập quản trị <span>→</span></button>
     </form>
-    <a class="login-member-link" href="/user.html">Đi đến khu vực hội viên</a>
+    <a class="login-member-link" href="/user/">Đi đến khu vực hội viên</a>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>

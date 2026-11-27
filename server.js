@@ -76,14 +76,25 @@ app.use('/uploads', express.static(uploadDirectory, {
   setHeaders: res => res.setHeader('X-Content-Type-Options', 'nosniff')
 }));
 
-app.get('/', (req, res) => res.redirect('/admin.html'));
-app.get('/admin.html', requireAdminPage, (req, res) => res.sendFile(path.join(__dirname, 'admin.html')));
-app.get('/login.html', (req, res) => {
-  if (req.session.adminUsername) return res.redirect('/admin.html');
-  res.sendFile(path.join(__dirname, 'login.html'));
+app.get('/', (req, res) => res.redirect('/admin/'));
+app.get('/admin/', requireAdminPage, (req, res) => res.sendFile(path.join(__dirname, 'admin', 'index.html')));
+app.get('/admin/login', (req, res) => {
+  if (req.session.adminUsername) return res.redirect('/admin/');
+  res.sendFile(path.join(__dirname, 'admin', 'login.html'));
 });
-for (const file of ['user.html', 'styles.css', 'app.js']) {
-  app.get(`/${file}`, (req, res) => res.sendFile(path.join(__dirname, file)));
+app.get('/user/', (req, res) => res.sendFile(path.join(__dirname, 'user', 'index.html')));
+
+app.get('/admin.html', (req, res) => res.redirect('/admin/'));
+app.get('/login.html', (req, res) => res.redirect('/admin/login'));
+app.get('/user.html', (req, res) => res.redirect('/user/'));
+
+for (const [url, file] of Object.entries({
+  '/admin/app.js': path.join(__dirname, 'admin', 'app.js'),
+  '/user/app.js': path.join(__dirname, 'user', 'app.js'),
+  '/shared/common.js': path.join(__dirname, 'shared', 'common.js'),
+  '/shared/styles.css': path.join(__dirname, 'shared', 'styles.css')
+})) {
+  app.get(url, (req, res) => res.sendFile(file));
 }
 
 app.get('/api/admin/session', (req, res) => {
@@ -957,7 +968,7 @@ async function loadMemberDashboard(memberId) {
 
 function requireAdminPage(req, res, next) {
   if (req.session.adminUsername) return next();
-  res.redirect('/login.html');
+  res.redirect('/admin/login');
 }
 
 function cleanText(value, maxLength, optional = false) {

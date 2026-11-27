@@ -5,7 +5,7 @@
   "description": "CyberHub Internet Cafe local SQL Server web application",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check app.js"
+    "check": "node --check server.js && node --check shared/common.js && node --check admin/app.js && node --check user/app.js"
   },
   "dependencies": {
     "express": "^5.3.0",
