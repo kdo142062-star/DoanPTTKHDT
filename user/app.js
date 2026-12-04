@@ -14,7 +14,7 @@ function initUser() {
   function renderCart() {
     const count = [...cart.values()].reduce((sum, quantity) => sum + quantity, 0);
     const total = [...cart.entries()].reduce((sum, [id, quantity]) => {
-      const item = menuItems.find(menuItem => menuItem.id === id);
+      const item = menuItems.find((menuItem) => menuItem.id === id);
       return sum + (item ? Number(item.price) * quantity : 0);
     }, 0);
     cartCount.textContent = `${count} món`;
@@ -25,19 +25,27 @@ function initUser() {
   function renderMenu() {
     const container = document.querySelector('#menu-items');
     const state = document.querySelector('#menu-state');
-    state.textContent = menuItems.length ? `${menuItems.length} món đang bán` : 'Chưa có món trong menu';
-    container.innerHTML = menuItems.length ? menuItems.map(item => {
-      const image = safeImageUrl(item.image);
-      const art = image
-        ? `<img src="${escapeHtml(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
-        : item.category.toLocaleLowerCase('vi').includes('uống') ? '☕' : '🍽';
-      return `
+    state.textContent = menuItems.length
+      ? `${menuItems.length} món đang bán`
+      : 'Chưa có món trong menu';
+    container.innerHTML = menuItems.length
+      ? menuItems
+          .map((item) => {
+            const image = safeImageUrl(item.image);
+            const art = image
+              ? `<img src="${escapeHtml(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+              : item.category.toLocaleLowerCase('vi').includes('uống')
+                ? '☕'
+                : '🍽';
+            return `
         <article class="menu-item"><span class="food-art">${art}</span>
         <span class="menu-item-info"><b>${escapeHtml(item.name)}</b><small>${escapeHtml(item.category)}</small>
         <span class="menu-item-price">${formatMoney(item.price)}</span></span>
         <button class="add-food" data-food-id="${escapeHtml(item.id)}" aria-label="Thêm ${escapeHtml(item.name)}">+</button></article>
       `;
-    }).join('') : '<p class="empty-state">Chưa có món đang bán. Quản trị viên cần nhập menu thật.</p>';
+          })
+          .join('')
+      : '<p class="empty-state">Chưa có món đang bán. Quản trị viên cần nhập menu thật.</p>';
     renderCart();
   }
 
@@ -55,24 +63,31 @@ function initUser() {
       started.textContent = '—';
       time.textContent = '—';
       cost.textContent = '—';
-      document.querySelector('#order-hint').textContent = 'Chưa có phiên chơi đang hoạt động. Nhờ nhân viên mở máy trước khi đặt món.';
+      document.querySelector('#order-hint').textContent =
+        'Chưa có phiên chơi đang hoạt động. Nhờ nhân viên mở máy trước khi đặt món.';
       return;
     }
     status.className = 'badge badge-green';
     status.textContent = 'ĐANG SỬ DỤNG';
     machine.textContent = session.machineName;
-    started.textContent = new Date(session.startedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-    document.querySelector('#order-hint').textContent = 'Đơn hàng sẽ được lưu và tính vào hóa đơn phiên chơi.';
+    started.textContent = new Date(session.startedAt).toLocaleTimeString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    document.querySelector('#order-hint').textContent =
+      'Đơn hàng sẽ được lưu và tính vào hóa đơn phiên chơi.';
     const startedAt = new Date(session.startedAt).getTime();
     const hourlyRate = Number(session.hourlyRate || 0);
     function updateClock() {
       const seconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
       const hours = Math.floor(seconds / 3600);
-      const minutes = Math.floor(seconds % 3600 / 60);
+      const minutes = Math.floor((seconds % 3600) / 60);
       const remainder = seconds % 60;
-      time.textContent = [hours, minutes, remainder].map(value => String(value).padStart(2, '0')).join(':');
+      time.textContent = [hours, minutes, remainder]
+        .map((value) => String(value).padStart(2, '0'))
+        .join(':');
       const roundedMinutes = Math.ceil(seconds / 60);
-      cost.textContent = formatMoney(Math.round(roundedMinutes * hourlyRate / 60));
+      cost.textContent = formatMoney(Math.round((roundedMinutes * hourlyRate) / 60));
     }
     updateClock();
     sessionTimer = setInterval(updateClock, 1000);
@@ -80,12 +95,18 @@ function initUser() {
 
   function renderHistory(transactions) {
     const list = document.querySelector('#history-list');
-    list.innerHTML = transactions.length ? transactions.map(item => `
+    list.innerHTML = transactions.length
+      ? transactions
+          .map(
+            (item) => `
       <div class="history-row"><span class="history-icon ${Number(item.amount) >= 0 ? 'add' : 'spend'}">${Number(item.amount) >= 0 ? '₫' : '−'}</span>
       <span><b>${escapeHtml(item.type)}</b><small>${escapeHtml(item.note || item.method || '')} · ${escapeHtml(formatDate(item.createdAt))}</small></span>
       <strong class="${Number(item.amount) >= 0 ? 'add-amount' : ''}">${formatMoney(item.amount)}</strong>
       <span class="badge badge-green">Đã ghi nhận</span></div>
-    `).join('') : '<p class="empty-state">Chưa có giao dịch trong database.</p>';
+    `
+          )
+          .join('')
+      : '<p class="empty-state">Chưa có giao dịch trong database.</p>';
   }
 
   function showMember(data) {
@@ -106,7 +127,7 @@ function initUser() {
     renderCart();
   }
 
-  loginForm.addEventListener('submit', async event => {
+  loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const errorElement = document.querySelector('#login-error');
     const submit = loginForm.querySelector('[type="submit"]');
@@ -149,10 +170,10 @@ function initUser() {
     }
   });
 
-  document.querySelector('#menu-items').addEventListener('click', event => {
+  document.querySelector('#menu-items').addEventListener('click', (event) => {
     const button = event.target.closest('[data-food-id]');
     if (!button) return;
-    const item = menuItems.find(menuItem => menuItem.id === button.dataset.foodId);
+    const item = menuItems.find((menuItem) => menuItem.id === button.dataset.foodId);
     if (!item) return;
     cart.set(item.id, (cart.get(item.id) || 0) + 1);
     renderCart();
@@ -166,7 +187,7 @@ function initUser() {
       const items = [...cart.entries()].map(([id, quantity]) => ({ id, quantity }));
       const order = await api('/api/orders', {
         method: 'POST',
-        body: JSON.stringify({ machineId: memberData.session.machineId, items })
+        body: JSON.stringify({ machineId: memberData.session.machineId, items }),
       });
       cart.clear();
       renderCart();
@@ -203,6 +224,5 @@ function initUser() {
   renderCart();
   restoreMemberSession();
 }
-
 
 if (!showLocalServerWarning() && document.body.dataset.page === 'user') initUser();

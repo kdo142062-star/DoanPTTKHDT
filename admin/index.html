@@ -15,10 +15,10 @@
       <div class="sidebar-label">TỔNG QUAN</div>
       <nav class="side-nav" aria-label="Điều hướng quản trị">
         <button class="nav-link active" data-view="overview"><span>▦</span> Tổng quan</button>
-        <button class="nav-link" data-view="machines"><span>▣</span> Quản lý máy <b class="nav-count" id="nav-machine-count">0</b></button>
+        <button class="nav-link" data-view="machines"><span>▣</span> Quản lý máy <b class="nav-count" id="nav-machine-count" hidden>0</b></button>
         <button class="nav-link" data-view="members"><span>♙</span> Hội viên</button>
         <button class="nav-link" data-view="menu"><span>☷</span> Menu &amp; giá</button>
-        <button class="nav-link" data-view="orders"><span>▤</span> Đơn hàng F&amp;B <b class="nav-count alert" id="nav-order-count">0</b></button>
+        <button class="nav-link" data-view="orders"><span>▤</span> Đơn hàng F&amp;B <b class="nav-count alert" id="nav-order-count" hidden>0</b></button>
         <button class="nav-link" data-view="reports"><span>◷</span> Báo cáo ca</button>
       </nav>
       <div class="sidebar-label sidebar-label-spaced">HỆ THỐNG</div>
@@ -35,16 +35,22 @@
       <header class="topbar">
         <div class="mobile-brand"><span class="brand-mark">C</span> CYBERHUB</div>
         <div class="breadcrumb">Không gian làm việc <span>/</span> <b id="page-title">Tổng quan</b></div>
-        <div class="topbar-actions"><span class="live-pill" id="database-status" data-state="checking" role="status" aria-live="polite" title="Đang kiểm tra kết nối database"><i></i><span id="database-status-text">Đang kiểm tra</span></span><button class="icon-button" aria-label="Thông báo">♧<em></em></button><span class="top-date" id="current-date"></span><button class="button button-quiet" id="admin-logout" type="button">Đăng xuất</button></div>
+        <div class="topbar-actions">
+          <span class="live-pill" id="database-status" data-state="checking" role="status" aria-live="polite" title="Đang kiểm tra kết nối database"><i></i><span id="database-status-text">Đang kiểm tra</span></span>
+          <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Chuyển sang chế độ sáng" title="Chuyển giao diện sáng/tối" aria-pressed="false"><span data-theme-icon aria-hidden="true">☀</span></button>
+          <button class="icon-button" type="button" aria-label="Thông báo">♧<em></em></button>
+          <span class="top-date" id="current-date"></span>
+          <button class="button button-quiet" id="admin-logout" type="button">Đăng xuất</button>
+        </div>
       </header>
 
       <section class="view active" id="view-overview">
         <div class="page-heading">
-          <div><p class="eyebrow">BẢNG ĐIỀU KHIỂN</p><h1>Chào <span id="time-greeting">Admin</span> <span class="wave">✦</span></h1><p class="muted">Tình hình hoạt động được tổng hợp từ database.</p></div>
+          <div><p class="eyebrow">BẢNG ĐIỀU KHIỂN</p><h1>Chào <span id="time-greeting">Admin</span> <span class="wave">✦</span></h1><p class="muted">Tổng quan hoạt động quán hôm nay</p></div>
           <button class="button button-outline" id="refresh-button"><span>↻</span> Cập nhật dữ liệu</button>
         </div>
         <div class="stat-grid">
-          <article class="stat-card"><div class="stat-top"><span>Doanh thu hôm nay</span><span class="stat-icon cyan">↗</span></div><strong id="revenue-today">0 <small>₫</small></strong><div class="stat-foot">Từ hóa đơn đã thanh toán hôm nay</div><div class="sparkline spark-cyan"></div></article>
+          <article class="stat-card"><div class="stat-top"><span>Doanh thu hôm nay</span><span class="stat-icon cyan">↗</span></div><strong id="revenue-today" data-empty="true">Chưa có doanh thu hôm nay</strong><div class="stat-foot">Từ hóa đơn đã thanh toán trong ngày</div><div class="sparkline spark-cyan"></div></article>
           <article class="stat-card"><div class="stat-top"><span>Máy đang hoạt động</span><span class="stat-icon blue">▣</span></div><strong><span id="active-machine-count">0</span> <small>/ <span id="total-machine-count">0</span> máy</small></strong><div class="stat-foot"><span class="trend" id="machine-occupancy">0%</span> <span>công suất sử dụng</span></div><div class="progress-track"><span id="machine-occupancy-bar" style="width:0%"></span></div></article>
           <article class="stat-card"><div class="stat-top"><span>Hội viên</span><span class="stat-icon violet">♙</span></div><strong id="member-count">0 <small>hội viên</small></strong><div class="stat-foot">Tổng hội viên đang hoạt động</div><div class="avatar-stack" id="member-avatars"></div></article>
           <article class="stat-card"><div class="stat-top"><span>Đơn F&amp;B chờ xử lý</span><span class="stat-icon amber">▤</span></div><strong><span id="pending-order-count">0</span> <small>đơn hàng</small></strong><div class="stat-foot"><span class="warning-text">Cần xử lý</span></div><button class="text-link" data-go="orders">Xem đơn hàng <span>→</span></button></article>
@@ -89,7 +95,7 @@
       <section class="view" id="view-reports"><div class="page-heading"><div><p class="eyebrow">BÁO CÁO</p><h1>Báo cáo trong ngày</h1><p class="muted">Chỉ tính hóa đơn đã thanh toán và giao dịch được lưu trong SQL Server.</p></div><button class="button button-outline" id="refresh-reports">↻ Làm mới</button></div><div class="stat-grid compact-stats"><article class="stat-card"><div class="stat-top">Doanh thu tiền giờ</div><strong id="report-time-revenue">0 ₫</strong><div class="stat-foot" id="report-session-count">0 phiên hoàn thành</div></article><article class="stat-card"><div class="stat-top">Doanh thu F&amp;B</div><strong id="report-food-revenue">0 ₫</strong><div class="stat-foot">Từ hóa đơn đã thanh toán</div></article><article class="stat-card"><div class="stat-top">Nạp tiền hội viên</div><strong id="report-topups">0 ₫</strong><div class="stat-foot">Giao dịch đã ghi nhận</div></article><article class="stat-card"><div class="stat-top">Hoàn tiền</div><strong id="report-refunds">0 ₫</strong><div class="stat-foot">Giao dịch đã ghi nhận</div></article></div></section>
       <section class="view" id="view-settings">
         <div class="page-heading"><div><p class="eyebrow">HỆ THỐNG</p><h1>Cài đặt giá giờ</h1><p class="muted">Phiên chơi chỉ được mở khi có khung giá áp dụng tại thời điểm hiện tại.</p></div><button class="button button-primary" id="add-rate">＋ Thêm khung giá</button></div>
-        <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>TÊN KHUNG GIỜ</th><th>MÃ GIÁ</th><th>ĐƠN GIÁ / GIỜ</th><th>THỜI GIAN ÁP DỤNG</th></tr></thead><tbody id="rates-table"><tr><td colspan="4" class="empty-state">Đang tải dữ liệu...</td></tr></tbody></table></div></section>
+        <section class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>TÊN KHUNG GIỜ</th><th>MÃ GIÁ</th><th>ĐƠN GIÁ / GIỜ</th><th>THỜI GIAN</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead><tbody id="rates-table"><tr><td colspan="6" class="empty-state">Đang tải dữ liệu...</td></tr></tbody></table></div></section>
       </section>
       <footer class="footer">CYBERHUB MANAGEMENT <span>·</span> Dữ liệu trực tiếp từ SQL Server</footer>
     </main>

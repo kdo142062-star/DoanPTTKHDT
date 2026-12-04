@@ -80,8 +80,14 @@ CREATE TABLE dbo.BangGiaKhungGio (
     thoiGianBatDau     TIME(0)        NOT NULL,
     thoiGianKetThuc    TIME(0)        NOT NULL,
     ngayApDung         VARCHAR(20)    NOT NULL CONSTRAINT DF_BangGia_ngayApDung DEFAULT ('Hang ngay'),
+    dangApDung         BIT            NOT NULL CONSTRAINT DF_BangGia_dangApDung DEFAULT (1),
     CONSTRAINT CK_BangGia_donGia CHECK (donGia >= 0)
 );
+GO
+
+IF COL_LENGTH(N'dbo.BangGiaKhungGio', N'dangApDung') IS NULL
+    ALTER TABLE dbo.BangGiaKhungGio
+    ADD dangApDung BIT NOT NULL CONSTRAINT DF_BangGia_dangApDung DEFAULT (1) WITH VALUES;
 GO
 
 IF OBJECT_ID(N'dbo.MenuFB', N'U') IS NULL

@@ -10,17 +10,25 @@ const app = express();
 const host = process.env.APP_HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 3000);
 const database = process.env.DB_NAME || 'CyberHubCafe';
-const adminCredentials = JSON.parse(fs.readFileSync(path.join(__dirname, 'admin-auth.local.json'), 'utf8'));
+const adminCredentials = JSON.parse(
+  fs.readFileSync(path.join(__dirname, 'admin-auth.local.json'), 'utf8')
+);
 const adminPasswordSalt = Buffer.from(adminCredentials.salt || '', 'hex');
 const adminPasswordHash = Buffer.from(adminCredentials.passwordHash || '', 'hex');
-if (!adminCredentials.username || adminPasswordSalt.length !== 16 || adminPasswordHash.length !== 64) {
-  throw new Error('admin-auth.local.json must contain a username, a 16-byte salt, and a 64-byte password hash.');
+if (
+  !adminCredentials.username ||
+  adminPasswordSalt.length !== 16 ||
+  adminPasswordHash.length !== 64
+) {
+  throw new Error(
+    'admin-auth.local.json must contain a username, a 16-byte salt, and a 64-byte password hash.'
+  );
 }
 const uploadDirectory = path.join(__dirname, 'uploads');
 const imageExtensions = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
-  'image/webp': '.webp'
+  'image/webp': '.webp',
 };
 fs.mkdirSync(uploadDirectory, { recursive: true });
 
@@ -28,8 +36,11 @@ const imageUpload = multer({
   storage: multer.diskStorage({
     destination: uploadDirectory,
     filename: (req, file, callback) => {
-      callback(null, `${crypto.randomBytes(16).toString('hex')}${imageExtensions[file.mimetype] || ''}`);
-    }
+      callback(
+        null,
+        `${crypto.randomBytes(16).toString('hex')}${imageExtensions[file.mimetype] || ''}`
+      );
+    },
   }),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
   fileFilter: (req, file, callback) => {
@@ -38,7 +49,7 @@ const imageUpload = multer({
       return;
     }
     callback(null, true);
-  }
+  },
 });
 const poolPromise = new sql.ConnectionPool({
   server: process.env.DB_SERVER || 'localhost\\MSSQL2022',
@@ -46,38 +57,45 @@ const poolPromise = new sql.ConnectionPool({
   driver: process.env.DB_DRIVER || 'ODBC Driver 17 for SQL Server',
   options: {
     trustedConnection: true,
-    trustServerCertificate: true
+    trustServerCertificate: true,
   },
   pool: {
     max: 8,
     min: 0,
-    idleTimeoutMillis: 30000
+    idleTimeoutMillis: 30000,
   },
   connectionTimeout: 10000,
-  requestTimeout: 15000
+  requestTimeout: 15000,
 }).connect();
 
 app.use(express.json({ limit: '32kb' }));
-app.use(session({
-  name: 'cyberhub.admin.sid',
-  secret: process.env.ADMIN_SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    httpOnly: true,
-    sameSite: 'strict',
-    secure: false,
-    maxAge: 8 * 60 * 60 * 1000
-  }
-}));
-app.use('/uploads', express.static(uploadDirectory, {
-  dotfiles: 'deny',
-  index: false,
-  setHeaders: res => res.setHeader('X-Content-Type-Options', 'nosniff')
-}));
+app.use(
+  session({
+    name: 'cyberhub.admin.sid',
+    secret: process.env.ADMIN_SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      sameSite: 'strict',
+      secure: false,
+      maxAge: 8 * 60 * 60 * 1000,
+    },
+  })
+);
+app.use(
+  '/uploads',
+  express.static(uploadDirectory, {
+    dotfiles: 'deny',
+    index: false,
+    setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+  })
+);
 
 app.get('/', (req, res) => res.redirect('/admin/'));
-app.get('/admin/', requireAdminPage, (req, res) => res.sendFile(path.join(__dirname, 'admin', 'index.html')));
+app.get('/admin/', requireAdminPage, (req, res) =>
+  res.sendFile(path.join(__dirname, 'admin', 'index.html'))
+);
 app.get('/admin/login', (req, res) => {
   if (req.session.adminUsername) return res.redirect('/admin/');
   res.sendFile(path.join(__dirname, 'admin', 'login.html'));
@@ -92,7 +110,7 @@ for (const [url, file] of Object.entries({
   '/admin/app.js': path.join(__dirname, 'admin', 'app.js'),
   '/user/app.js': path.join(__dirname, 'user', 'app.js'),
   '/shared/common.js': path.join(__dirname, 'shared', 'common.js'),
-  '/shared/styles.css': path.join(__dirname, 'shared', 'styles.css')
+  '/shared/styles.css': path.join(__dirname, 'shared', 'styles.css'),
 })) {
   app.get(url, (req, res) => res.sendFile(file));
 }
@@ -109,8 +127,9 @@ app.post('/api/admin/login', async (req, res) => {
   }
   const usernameBuffer = Buffer.from(username);
   const expectedUsernameBuffer = Buffer.from(adminCredentials.username);
-  const usernameMatches = usernameBuffer.length === expectedUsernameBuffer.length
-    && crypto.timingSafeEqual(usernameBuffer, expectedUsernameBuffer);
+  const usernameMatches =
+    usernameBuffer.length === expectedUsernameBuffer.length &&
+    crypto.timingSafeEqual(usernameBuffer, expectedUsernameBuffer);
   const submittedHash = await new Promise((resolve, reject) => {
     crypto.scrypt(password, adminPasswordSalt, adminPasswordHash.length, (error, derivedKey) => {
       if (error) reject(error);
@@ -121,27 +140,29 @@ app.post('/api/admin/login', async (req, res) => {
     throw httpError(401, 'Tên đăng nhập hoặc mật khẩu không đúng.');
   }
   await new Promise((resolve, reject) => {
-    req.session.regenerate(error => error ? reject(error) : resolve());
+    req.session.regenerate((error) => (error ? reject(error) : resolve()));
   });
   req.session.adminUsername = adminCredentials.username;
   res.json({ authenticated: true });
 });
 
 app.use('/api', (req, res, next) => {
-  const isPublicApi = (req.method === 'GET'
-    && ['/health', '/admin/session', '/member-session', '/menu'].includes(req.path))
-    || (req.method === 'POST'
-      && ['/admin/login', '/member-login', '/member-logout'].includes(req.path));
+  const isPublicApi =
+    (req.method === 'GET' &&
+      ['/health', '/admin/session', '/member-session', '/menu'].includes(req.path)) ||
+    (req.method === 'POST' &&
+      ['/admin/login', '/member-login', '/member-logout'].includes(req.path));
   const isMemberOrder = req.method === 'POST' && req.path === '/orders' && req.session.memberId;
   if (isPublicApi || req.session.adminUsername || isMemberOrder) return next();
-  const message = req.path === '/orders'
-    ? 'Vui lòng đăng nhập tài khoản hội viên.'
-    : 'Vui lòng đăng nhập tài khoản quản trị.';
+  const message =
+    req.path === '/orders'
+      ? 'Vui lòng đăng nhập tài khoản hội viên.'
+      : 'Vui lòng đăng nhập tài khoản quản trị.';
   res.status(401).json({ error: message });
 });
 
 app.post('/api/admin/logout', (req, res, next) => {
-  req.session.destroy(error => {
+  req.session.destroy((error) => {
     if (error) return next(error);
     res.clearCookie('cyberhub.admin.sid', { httpOnly: true, sameSite: 'strict', secure: false });
     res.json({ authenticated: false });
@@ -257,13 +278,13 @@ app.post('/api/machines', async (req, res) => {
 
   const pool = await poolPromise;
   const id = `PC-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-  await pool.request()
+  await pool
+    .request()
     .input('id', sql.VarChar(20), id)
     .input('name', sql.NVarChar(80), name)
     .input('type', sql.NVarChar(60), type)
     .input('ipAddress', sql.VarChar(45), ipAddress)
-    .input('status', sql.NVarChar(30), 'Trống')
-    .query(`
+    .input('status', sql.NVarChar(30), 'Trống').query(`
       INSERT dbo.MayTram (maMay, tenMay, loaiMay, ipAddress, trangThai)
       VALUES (@id, @name, @type, @ipAddress, @status)
     `);
@@ -277,10 +298,10 @@ app.patch('/api/machines/:id/status', async (req, res) => {
   if (!allowedStatuses.includes(status)) throw httpError(400, 'Trạng thái máy không hợp lệ.');
 
   const pool = await poolPromise;
-  const result = await pool.request()
+  const result = await pool
+    .request()
     .input('id', sql.VarChar(20), id)
-    .input('status', sql.NVarChar(30), status)
-    .query(`
+    .input('status', sql.NVarChar(30), status).query(`
       UPDATE dbo.MayTram
       SET trangThai = @status
       WHERE maMay = @id
@@ -288,7 +309,9 @@ app.patch('/api/machines/:id/status', async (req, res) => {
       SELECT @@ROWCOUNT AS affectedRows;
     `);
   if (!result.recordset[0].affectedRows) {
-    const exists = await pool.request().input('id', sql.VarChar(20), id)
+    const exists = await pool
+      .request()
+      .input('id', sql.VarChar(20), id)
       .query('SELECT 1 AS found FROM dbo.MayTram WHERE maMay = @id');
     if (!exists.recordset.length) throw httpError(404, 'Không tìm thấy máy trạm.');
     throw httpError(409, 'Máy đang có phiên sử dụng; hãy kết thúc phiên trước.');
@@ -311,9 +334,7 @@ app.get('/api/members', async (req, res) => {
 app.get('/api/members/:id', async (req, res) => {
   const id = cleanText(req.params.id, 20);
   const pool = await poolPromise;
-  const result = await pool.request()
-    .input('id', sql.VarChar(20), id)
-    .query(`
+  const result = await pool.request().input('id', sql.VarChar(20), id).query(`
       SELECT maHV AS id, hoTen AS name, soDienThoai AS phone,
              email, soDu AS balance, trangThai AS status
       FROM dbo.HoiVien
@@ -331,7 +352,8 @@ app.post('/api/members/:id/topups', async (req, res) => {
   if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000) {
     throw httpError(400, 'Số tiền nạp phải lớn hơn 0 và không vượt quá 1 tỷ đồng.');
   }
-  if (!['Tiền mặt', 'QR'].includes(method)) throw httpError(400, 'Chọn tiền mặt hoặc QR cho giao dịch nạp tiền.');
+  if (!['Tiền mặt', 'QR'].includes(method))
+    throw httpError(400, 'Chọn tiền mặt hoặc QR cho giao dịch nạp tiền.');
 
   const pool = await poolPromise;
   const transaction = new sql.Transaction(pool);
@@ -339,21 +361,25 @@ app.post('/api/members/:id/topups', async (req, res) => {
   try {
     const memberResult = await new sql.Request(transaction)
       .input('id', sql.VarChar(20), memberId)
-      .query('SELECT maHV FROM dbo.HoiVien WITH (UPDLOCK, ROWLOCK) WHERE maHV = @id AND trangThai = \'Active\'');
-    if (!memberResult.recordset.length) throw httpError(404, 'Không tìm thấy hội viên đang hoạt động.');
+      .query(
+        "SELECT maHV FROM dbo.HoiVien WITH (UPDLOCK, ROWLOCK) WHERE maHV = @id AND trangThai = 'Active'"
+      );
+    if (!memberResult.recordset.length)
+      throw httpError(404, 'Không tìm thấy hội viên đang hoạt động.');
 
     await new sql.Request(transaction)
       .input('id', sql.VarChar(20), memberId)
       .input('amount', sql.Decimal(14, 2), amount)
       .input('transactionId', sql.VarChar(20), randomId('GD'))
-      .input('method', sql.NVarChar(30), method)
-      .query(`
+      .input('method', sql.NVarChar(30), method).query(`
         UPDATE dbo.HoiVien SET soDu = soDu + @amount WHERE maHV = @id;
         INSERT dbo.LichSuGiaoDich (maGD, maHV, loaiGD, soTien, phuongThuc, noiDung)
         VALUES (@transactionId, @id, N'Nạp tiền', @amount, @method, N'Nạp tiền tại quầy');
       `);
     await transaction.commit();
-    const result = await pool.request().input('id', sql.VarChar(20), memberId)
+    const result = await pool
+      .request()
+      .input('id', sql.VarChar(20), memberId)
       .query('SELECT soDu AS balance FROM dbo.HoiVien WHERE maHV = @id');
     res.status(201).json({ memberId, amount, method, balance: result.recordset[0].balance });
   } catch (error) {
@@ -374,10 +400,12 @@ app.post('/api/members', async (req, res) => {
   if (password !== body.confirmPassword) throw httpError(400, 'Mật khẩu xác nhận không khớp.');
   if (body.email && !email) throw httpError(400, 'Email quá dài hoặc không hợp lệ.');
   if (!/^[0-9+(). -]{7,20}$/.test(phone)) throw httpError(400, 'Số điện thoại không hợp lệ.');
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError(400, 'Email không hợp lệ.');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    throw httpError(400, 'Email không hợp lệ.');
 
   const pool = await poolPromise;
-  const duplicatePhone = await pool.request()
+  const duplicatePhone = await pool
+    .request()
     .input('phone', sql.VarChar(20), phone)
     .query('SELECT 1 AS found FROM dbo.HoiVien WHERE soDienThoai = @phone');
   if (duplicatePhone.recordset.length) throw httpError(409, 'Số điện thoại này đã được đăng ký.');
@@ -385,7 +413,8 @@ app.post('/api/members', async (req, res) => {
   const id = `HV-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
   const credentials = await hashMemberPassword(password);
   try {
-    await pool.request()
+    await pool
+      .request()
       .input('id', sql.VarChar(20), id)
       .input('name', sql.NVarChar(120), name)
       .input('phone', sql.VarChar(20), phone)
@@ -393,8 +422,7 @@ app.post('/api/members', async (req, res) => {
       .input('passwordHash', sql.VarChar(128), credentials.hash)
       .input('email', sql.VarChar(160), email)
       .input('balance', sql.Decimal(14, 2), 0)
-      .input('status', sql.VarChar(20), 'Active')
-      .query(`
+      .input('status', sql.VarChar(20), 'Active').query(`
         INSERT dbo.HoiVien (maHV, hoTen, soDienThoai, matKhauSalt, matKhauHash, email, soDu, trangThai)
         VALUES (@id, @name, @phone, @passwordSalt, @passwordHash, @email, @balance, @status)
       `);
@@ -415,11 +443,11 @@ app.post('/api/members/:id/password', async (req, res) => {
 
   const credentials = await hashMemberPassword(password);
   const pool = await poolPromise;
-  const result = await pool.request()
+  const result = await pool
+    .request()
     .input('id', sql.VarChar(20), id)
     .input('passwordSalt', sql.VarChar(32), credentials.salt)
-    .input('passwordHash', sql.VarChar(128), credentials.hash)
-    .query(`
+    .input('passwordHash', sql.VarChar(128), credentials.hash).query(`
       UPDATE dbo.HoiVien
       SET matKhauSalt = @passwordSalt, matKhauHash = @passwordHash
       WHERE maHV = @id;
@@ -438,20 +466,26 @@ app.post('/api/member-login', async (req, res) => {
   }
 
   const pool = await poolPromise;
-  const memberResult = await pool.request()
-    .input('phone', sql.VarChar(20), phone)
-    .query(`
+  const memberResult = await pool.request().input('phone', sql.VarChar(20), phone).query(`
       SELECT maHV AS id, hoTen AS name, soDienThoai AS phone,
              email, soDu AS balance, trangThai AS status,
              matKhauSalt AS passwordSalt, matKhauHash AS passwordHash
       FROM dbo.HoiVien
       WHERE soDienThoai = @phone
     `);
-  if (!memberResult.recordset.length) throw httpError(401, 'Số điện thoại hoặc mật khẩu không đúng.');
+  if (!memberResult.recordset.length)
+    throw httpError(401, 'Số điện thoại hoặc mật khẩu không đúng.');
 
   const { passwordSalt, passwordHash, ...member } = memberResult.recordset[0];
-  if (!passwordSalt || !passwordHash || !(await verifyMemberPassword(password, passwordSalt, passwordHash))) {
-    throw httpError(401, 'Số điện thoại hoặc mật khẩu không đúng. Nếu chưa được cấp mật khẩu, liên hệ quản trị viên.');
+  if (
+    !passwordSalt ||
+    !passwordHash ||
+    !(await verifyMemberPassword(password, passwordSalt, passwordHash))
+  ) {
+    throw httpError(
+      401,
+      'Số điện thoại hoặc mật khẩu không đúng. Nếu chưa được cấp mật khẩu, liên hệ quản trị viên.'
+    );
   }
   if (member.status !== 'Active') throw httpError(403, 'Tài khoản hội viên đang bị khóa.');
   const dashboard = await loadMemberDashboard(member.id);
@@ -459,7 +493,7 @@ app.post('/api/member-login', async (req, res) => {
 
   const adminUsername = req.session.adminUsername;
   await new Promise((resolve, reject) => {
-    req.session.regenerate(error => error ? reject(error) : resolve());
+    req.session.regenerate((error) => (error ? reject(error) : resolve()));
   });
   if (adminUsername) req.session.adminUsername = adminUsername;
   req.session.memberId = member.id;
@@ -485,8 +519,9 @@ app.get('/api/rates', async (req, res) => {
   const pool = await poolPromise;
   const result = await pool.request().query(`
     SELECT maGia AS id, tenKhungGio AS name, donGia AS hourlyRate,
-           thoiGianBatDau AS startsAt, thoiGianKetThuc AS endsAt,
-           ngayApDung AS days
+           CONVERT(char(5), thoiGianBatDau, 108) AS startsAt,
+           CONVERT(char(5), thoiGianKetThuc, 108) AS endsAt,
+           ngayApDung AS days, dangApDung AS isActive
     FROM dbo.BangGiaKhungGio
     ORDER BY thoiGianBatDau
   `);
@@ -499,41 +534,115 @@ app.post('/api/rates', async (req, res) => {
   const startsAt = cleanTime(body.startsAt);
   const endsAt = cleanTime(body.endsAt);
   const hourlyRate = Number(body.hourlyRate);
-  if (!name || !startsAt || !endsAt || startsAt === endsAt || !Number.isFinite(hourlyRate) || hourlyRate <= 0 || hourlyRate > 100000000) {
+  if (
+    !name ||
+    !startsAt ||
+    !endsAt ||
+    startsAt === endsAt ||
+    !Number.isFinite(hourlyRate) ||
+    hourlyRate <= 0 ||
+    hourlyRate > 100000000
+  ) {
     throw httpError(400, 'Nhập tên, giờ bắt đầu, giờ kết thúc và đơn giá hợp lệ.');
   }
   const pool = await poolPromise;
-  const overlap = await pool.request()
-    .input('startsAt', sql.Time, startsAt)
-    .input('endsAt', sql.Time, endsAt)
-    .query(`
-      DECLARE @newStart int = DATEDIFF(MINUTE, CAST('00:00' AS time), @startsAt);
-      DECLARE @newEnd int = DATEDIFF(MINUTE, CAST('00:00' AS time), @endsAt);
-      IF @newEnd <= @newStart SET @newEnd = @newEnd + 1440;
-      SELECT COUNT(*) AS overlapCount
-      FROM dbo.BangGiaKhungGio g
-      CROSS JOIN (VALUES (-1440), (0), (1440)) shifts(offsetMinutes)
-      CROSS APPLY (
-        SELECT DATEDIFF(MINUTE, CAST('00:00' AS time), g.thoiGianBatDau) AS startMinute,
-               DATEDIFF(MINUTE, CAST('00:00' AS time), g.thoiGianKetThuc) AS endMinute
-      ) times
-      WHERE @newStart < times.endMinute + CASE WHEN times.endMinute <= times.startMinute THEN 1440 ELSE 0 END + shifts.offsetMinutes
-        AND times.startMinute + shifts.offsetMinutes < @newEnd
-    `);
-  if (overlap.recordset[0].overlapCount) throw httpError(409, 'Khung giờ bị trùng với một mức giá đã cấu hình.');
+  if (await hasOverlappingRate(pool.request(), startsAt, endsAt)) {
+    throw httpError(409, 'Khung giờ bị trùng với một mức giá đang áp dụng.');
+  }
   const id = randomId('GIA');
-  await pool.request()
+  await pool
+    .request()
     .input('id', sql.VarChar(20), id)
     .input('name', sql.NVarChar(80), name)
     .input('hourlyRate', sql.Decimal(12, 2), hourlyRate)
     .input('startsAt', sql.Time, startsAt)
     .input('endsAt', sql.Time, endsAt)
-    .input('days', sql.VarChar(20), 'Hang ngay')
-    .query(`
+    .input('days', sql.VarChar(20), 'Hang ngay').query(`
       INSERT dbo.BangGiaKhungGio (maGia, tenKhungGio, donGia, thoiGianBatDau, thoiGianKetThuc, ngayApDung)
       VALUES (@id, @name, @hourlyRate, @startsAt, @endsAt, @days)
     `);
   res.status(201).json({ id, name, hourlyRate, startsAt, endsAt });
+});
+
+app.patch('/api/rates/:id/status', async (req, res) => {
+  const id = cleanText(req.params.id, 20);
+  const isActive = req.body?.isActive;
+  if (!id || typeof isActive !== 'boolean') {
+    throw httpError(400, 'Mã khung giờ hoặc trạng thái không hợp lệ.');
+  }
+
+  const pool = await poolPromise;
+  const transaction = new sql.Transaction(pool);
+  await transaction.begin();
+  try {
+    const rateResult = await new sql.Request(transaction).input('id', sql.VarChar(20), id).query(`
+        SELECT maGia, CONVERT(char(5), thoiGianBatDau, 108) AS startsAt,
+               CONVERT(char(5), thoiGianKetThuc, 108) AS endsAt, dangApDung AS isActive
+        FROM dbo.BangGiaKhungGio WITH (UPDLOCK, HOLDLOCK)
+        WHERE maGia = @id
+      `);
+    if (!rateResult.recordset.length) throw httpError(404, 'Không tìm thấy khung giờ.');
+
+    const rate = rateResult.recordset[0];
+    if (
+      isActive &&
+      !rate.isActive &&
+      (await hasOverlappingRate(
+        new sql.Request(transaction),
+        cleanTime(rate.startsAt),
+        cleanTime(rate.endsAt),
+        id
+      ))
+    ) {
+      throw httpError(
+        409,
+        'Không thể kích hoạt vì khung giờ bị trùng với một mức giá đang áp dụng.'
+      );
+    }
+
+    await new sql.Request(transaction)
+      .input('id', sql.VarChar(20), id)
+      .input('isActive', sql.Bit, isActive)
+      .query('UPDATE dbo.BangGiaKhungGio SET dangApDung = @isActive WHERE maGia = @id');
+    await transaction.commit();
+    res.json({ id, isActive });
+  } catch (error) {
+    await transaction.rollback();
+    throw error;
+  }
+});
+
+app.delete('/api/rates/:id', async (req, res) => {
+  const id = cleanText(req.params.id, 20);
+  if (!id) throw httpError(400, 'Mã khung giờ không hợp lệ.');
+
+  const pool = await poolPromise;
+  const transaction = new sql.Transaction(pool);
+  await transaction.begin();
+  try {
+    const rateResult = await new sql.Request(transaction)
+      .input('id', sql.VarChar(20), id)
+      .query('SELECT maGia FROM dbo.BangGiaKhungGio WITH (UPDLOCK, HOLDLOCK) WHERE maGia = @id');
+    if (!rateResult.recordset.length) throw httpError(404, 'Không tìm thấy khung giờ cần xóa.');
+
+    const sessionResult = await new sql.Request(transaction)
+      .input('id', sql.VarChar(20), id)
+      .query(
+        'SELECT TOP (1) maPhien FROM dbo.PhienSuDung WITH (UPDLOCK, HOLDLOCK) WHERE maGia = @id'
+      );
+    if (sessionResult.recordset.length) {
+      throw httpError(409, 'Không thể xóa khung giờ vì đã được phiên sử dụng ghi nhận.');
+    }
+
+    await new sql.Request(transaction)
+      .input('id', sql.VarChar(20), id)
+      .query('DELETE FROM dbo.BangGiaKhungGio WHERE maGia = @id');
+    await transaction.commit();
+    res.json({ deleted: true, id });
+  } catch (error) {
+    await transaction.rollback();
+    throw error;
+  }
 });
 
 app.post('/api/sessions', async (req, res) => {
@@ -548,24 +657,35 @@ app.post('/api/sessions', async (req, res) => {
   try {
     const memberResult = await new sql.Request(transaction)
       .input('id', sql.VarChar(20), memberId)
-      .query(`SELECT maHV FROM dbo.HoiVien WITH (UPDLOCK, ROWLOCK) WHERE maHV = @id AND trangThai = 'Active'`);
-    if (!memberResult.recordset.length) throw httpError(404, 'Không tìm thấy hội viên đang hoạt động.');
+      .query(
+        `SELECT maHV FROM dbo.HoiVien WITH (UPDLOCK, ROWLOCK) WHERE maHV = @id AND trangThai = 'Active'`
+      );
+    if (!memberResult.recordset.length)
+      throw httpError(404, 'Không tìm thấy hội viên đang hoạt động.');
 
     const machineResult = await new sql.Request(transaction)
       .input('id', sql.VarChar(20), machineId)
-      .query(`SELECT maMay FROM dbo.MayTram WITH (UPDLOCK, ROWLOCK) WHERE maMay = @id AND trangThai = N'Trống'`);
-    if (!machineResult.recordset.length) throw httpError(409, 'Máy không tồn tại hoặc hiện không ở trạng thái trống.');
+      .query(
+        `SELECT maMay FROM dbo.MayTram WITH (UPDLOCK, ROWLOCK) WHERE maMay = @id AND trangThai = N'Trống'`
+      );
+    if (!machineResult.recordset.length)
+      throw httpError(409, 'Máy không tồn tại hoặc hiện không ở trạng thái trống.');
 
     const rateResult = await new sql.Request(transaction).query(`
       DECLARE @now time = CAST(SYSDATETIME() AS time);
       SELECT TOP (1) maGia, donGia
       FROM dbo.BangGiaKhungGio
-      WHERE (thoiGianBatDau <= thoiGianKetThuc AND @now >= thoiGianBatDau AND @now < thoiGianKetThuc)
+      WHERE dangApDung = 1
+        AND ((thoiGianBatDau <= thoiGianKetThuc AND @now >= thoiGianBatDau AND @now < thoiGianKetThuc)
          OR (thoiGianBatDau > thoiGianKetThuc AND (@now >= thoiGianBatDau OR @now < thoiGianKetThuc))
+        )
       ORDER BY donGia, maGia
     `);
     if (!rateResult.recordset.length) {
-      throw httpError(409, 'Chưa có khung giá cho thời điểm này. Vào Cài đặt giá giờ > Thêm khung giá rồi thử lại.');
+      throw httpError(
+        409,
+        'Chưa có khung giá đang áp dụng cho thời điểm này. Vào Cài đặt giá giờ để thêm hoặc kích hoạt khung giá.'
+      );
     }
 
     const sessionId = randomId('PS');
@@ -574,8 +694,7 @@ app.post('/api/sessions', async (req, res) => {
       .input('sessionId', sql.VarChar(20), sessionId)
       .input('memberId', sql.VarChar(20), memberId)
       .input('machineId', sql.VarChar(20), machineId)
-      .input('rateId', sql.VarChar(20), rate.maGia)
-      .query(`
+      .input('rateId', sql.VarChar(20), rate.maGia).query(`
         INSERT dbo.PhienSuDung (maPhien, maHV, maMay, maGia, thoiGianBatDau, chiPhi)
         VALUES (@sessionId, @memberId, @machineId, @rateId, SYSDATETIME(), 0);
         UPDATE dbo.MayTram SET trangThai = N'Đang sử dụng' WHERE maMay = @machineId;
@@ -594,22 +713,24 @@ app.post('/api/sessions/:id/stop', async (req, res) => {
   const transaction = new sql.Transaction(pool);
   await transaction.begin();
   try {
-    const sessionResult = await new sql.Request(transaction)
-      .input('id', sql.VarChar(20), sessionId)
+    const sessionResult = await new sql.Request(transaction).input('id', sql.VarChar(20), sessionId)
       .query(`
         SELECT p.maPhien, p.maMay, p.thoiGianBatDau, g.donGia
         FROM dbo.PhienSuDung p WITH (UPDLOCK, ROWLOCK)
         INNER JOIN dbo.BangGiaKhungGio g ON g.maGia = p.maGia
         WHERE p.maPhien = @id AND p.thoiGianKetThuc IS NULL
       `);
-    if (!sessionResult.recordset.length) throw httpError(404, 'Không tìm thấy phiên sử dụng đang hoạt động.');
+    if (!sessionResult.recordset.length)
+      throw httpError(404, 'Không tìm thấy phiên sử dụng đang hoạt động.');
     const session = sessionResult.recordset[0];
-    const seconds = Math.max(0, Math.floor((Date.now() - new Date(session.thoiGianBatDau).getTime()) / 1000));
+    const seconds = Math.max(
+      0,
+      Math.floor((Date.now() - new Date(session.thoiGianBatDau).getTime()) / 1000)
+    );
     const usedHours = seconds / 3600;
     const roundedMinutes = Math.ceil(seconds / 60);
-    const timeCost = Math.round((roundedMinutes * Number(session.donGia) / 60) * 100) / 100;
-    const orderResult = await new sql.Request(transaction)
-      .input('id', sql.VarChar(20), sessionId)
+    const timeCost = Math.round(((roundedMinutes * Number(session.donGia)) / 60) * 100) / 100;
+    const orderResult = await new sql.Request(transaction).input('id', sql.VarChar(20), sessionId)
       .query(`
         SELECT COALESCE(SUM(tongTien), 0) AS foodTotal
         FROM dbo.DonHangFB
@@ -622,8 +743,7 @@ app.post('/api/sessions/:id/stop', async (req, res) => {
     await new sql.Request(transaction)
       .input('sessionId', sql.VarChar(20), sessionId)
       .input('usedHours', sql.Decimal(10, 2), usedHours)
-      .input('timeCost', sql.Decimal(14, 2), timeCost)
-      .query(`
+      .input('timeCost', sql.Decimal(14, 2), timeCost).query(`
         UPDATE dbo.PhienSuDung
         SET thoiGianKetThuc = SYSDATETIME(), thoiGianSuDung = @usedHours, chiPhi = @timeCost
         WHERE maPhien = @sessionId
@@ -633,8 +753,7 @@ app.post('/api/sessions/:id/stop', async (req, res) => {
       .input('sessionId', sql.VarChar(20), sessionId)
       .input('timeCost', sql.Decimal(14, 2), timeCost)
       .input('foodTotal', sql.Decimal(14, 2), foodTotal)
-      .input('total', sql.Decimal(14, 2), total)
-      .query(`
+      .input('total', sql.Decimal(14, 2), total).query(`
         INSERT dbo.HoaDon (maHoaDon, maPhien, tienGio, tienFB, tienGiam, tongThanhToan, trangThai)
         VALUES (@invoiceId, @sessionId, @timeCost, @foodTotal, 0, @total, N'Chưa thanh toán');
         UPDATE dbo.DonHangFB SET maHoaDon = @invoiceId WHERE maPhien = @sessionId AND maHoaDon IS NULL;
@@ -682,14 +801,14 @@ app.post('/api/menu', imageUpload.single('imageFile'), async (req, res) => {
     const image = req.file ? `/uploads/${req.file.filename}` : imageUrl;
     const pool = await poolPromise;
     const id = `MON-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-    await pool.request()
+    await pool
+      .request()
       .input('id', sql.VarChar(20), id)
       .input('name', sql.NVarChar(120), name)
       .input('category', sql.NVarChar(60), category)
       .input('price', sql.Decimal(12, 2), price)
       .input('image', sql.NVarChar(500), image)
-      .input('status', sql.NVarChar(20), 'Đang bán')
-      .query(`
+      .input('status', sql.NVarChar(20), 'Đang bán').query(`
         INSERT dbo.MenuFB (maMon, tenMon, giaBan, loaiMon, hinhAnh, trangThai)
         VALUES (@id, @name, @price, @category, @image, @status)
       `);
@@ -731,11 +850,17 @@ app.post('/api/orders', async (req, res) => {
     throw httpError(400, 'Đơn hàng cần có máy trạm và ít nhất một món.');
   }
   for (const item of items) {
-    if (!item || typeof item.id !== 'string' || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 50) {
+    if (
+      !item ||
+      typeof item.id !== 'string' ||
+      !Number.isInteger(item.quantity) ||
+      item.quantity < 1 ||
+      item.quantity > 50
+    ) {
       throw httpError(400, 'Thông tin món trong đơn không hợp lệ.');
     }
   }
-  if (new Set(items.map(item => item.id)).size !== items.length) {
+  if (new Set(items.map((item) => item.id)).size !== items.length) {
     throw httpError(400, 'Mỗi món chỉ được xuất hiện một lần trong danh sách đơn.');
   }
 
@@ -745,27 +870,27 @@ app.post('/api/orders', async (req, res) => {
   try {
     const activeSession = await new sql.Request(transaction)
       .input('machineId', sql.VarChar(20), machineId)
-      .input('memberId', sql.VarChar(20), req.session.memberId || null)
-      .query(`
+      .input('memberId', sql.VarChar(20), req.session.memberId || null).query(`
         SELECT TOP (1) maPhien, maHV
         FROM dbo.PhienSuDung WITH (UPDLOCK, ROWLOCK)
         WHERE maMay = @machineId AND thoiGianKetThuc IS NULL
           AND (@memberId IS NULL OR maHV = @memberId)
         ORDER BY thoiGianBatDau DESC
       `);
-    if (!activeSession.recordset.length) throw httpError(409, 'Máy này chưa có phiên sử dụng đang hoạt động.');
+    if (!activeSession.recordset.length)
+      throw httpError(409, 'Máy này chưa có phiên sử dụng đang hoạt động.');
 
     const selectedItems = [];
     let total = 0;
     for (const item of items) {
-      const menuItem = await new sql.Request(transaction)
-        .input('id', sql.VarChar(20), item.id)
+      const menuItem = await new sql.Request(transaction).input('id', sql.VarChar(20), item.id)
         .query(`
           SELECT maMon, tenMon, giaBan
           FROM dbo.MenuFB
           WHERE maMon = @id AND trangThai = N'Đang bán'
         `);
-      if (!menuItem.recordset.length) throw httpError(400, `Không tìm thấy món đang bán: ${item.id}.`);
+      if (!menuItem.recordset.length)
+        throw httpError(400, `Không tìm thấy món đang bán: ${item.id}.`);
       const row = menuItem.recordset[0];
       const lineTotal = Number(row.giaBan) * item.quantity;
       total += lineTotal;
@@ -777,8 +902,7 @@ app.post('/api/orders', async (req, res) => {
       .input('orderId', sql.VarChar(20), orderId)
       .input('sessionId', sql.VarChar(20), activeSession.recordset[0].maPhien)
       .input('total', sql.Decimal(14, 2), total)
-      .input('status', sql.NVarChar(30), 'Mới')
-      .query(`
+      .input('status', sql.NVarChar(30), 'Mới').query(`
         INSERT dbo.DonHangFB (maDon, maPhien, tongTien, trangThai)
         VALUES (@orderId, @sessionId, @total, @status)
       `);
@@ -789,14 +913,15 @@ app.post('/api/orders', async (req, res) => {
         .input('itemId', sql.VarChar(20), item.maMon)
         .input('quantity', sql.Int, item.quantity)
         .input('price', sql.Decimal(12, 2), item.giaBan)
-        .input('lineTotal', sql.Decimal(14, 2), item.lineTotal)
-        .query(`
+        .input('lineTotal', sql.Decimal(14, 2), item.lineTotal).query(`
           INSERT dbo.ChiTietDonHang (maDon, maMon, soLuong, donGiaTaiDiemMua, thanhTien)
           VALUES (@orderId, @itemId, @quantity, @price, @lineTotal)
         `);
     }
     await transaction.commit();
-    res.status(201).json({ id: orderId, sessionId: activeSession.recordset[0].maPhien, total, status: 'Mới' });
+    res
+      .status(201)
+      .json({ id: orderId, sessionId: activeSession.recordset[0].maPhien, total, status: 'Mới' });
   } catch (error) {
     await transaction.rollback();
     throw error;
@@ -810,24 +935,28 @@ app.patch('/api/orders/:id/status', async (req, res) => {
   if (!allowedStatuses.includes(status)) throw httpError(400, 'Trạng thái đơn hàng không hợp lệ.');
 
   const pool = await poolPromise;
-  const currentResult = await pool.request()
+  const currentResult = await pool
+    .request()
     .input('id', sql.VarChar(20), id)
     .query('SELECT trangThai FROM dbo.DonHangFB WHERE maDon = @id');
   if (!currentResult.recordset.length) throw httpError(404, 'Không tìm thấy đơn hàng.');
   const currentStatus = currentResult.recordset[0].trangThai;
-  const validTransition = (currentStatus === 'Mới' && ['Đang chuẩn bị', 'Đã hủy'].includes(status))
-    || (currentStatus === 'Đang chuẩn bị' && ['Đã giao', 'Đã hủy'].includes(status));
-  if (!validTransition) throw httpError(409, `Không thể chuyển đơn từ trạng thái "${currentStatus}" sang "${status}".`);
+  const validTransition =
+    (currentStatus === 'Mới' && ['Đang chuẩn bị', 'Đã hủy'].includes(status)) ||
+    (currentStatus === 'Đang chuẩn bị' && ['Đã giao', 'Đã hủy'].includes(status));
+  if (!validTransition)
+    throw httpError(409, `Không thể chuyển đơn từ trạng thái "${currentStatus}" sang "${status}".`);
 
-  const result = await pool.request()
+  const result = await pool
+    .request()
     .input('id', sql.VarChar(20), id)
     .input('currentStatus', sql.NVarChar(30), currentStatus)
-    .input('status', sql.NVarChar(30), status)
-    .query(`
+    .input('status', sql.NVarChar(30), status).query(`
       UPDATE dbo.DonHangFB SET trangThai = @status WHERE maDon = @id AND trangThai = @currentStatus;
       SELECT @@ROWCOUNT AS affectedRows;
     `);
-  if (!result.recordset[0].affectedRows) throw httpError(409, 'Đơn hàng vừa được thay đổi. Tải lại dữ liệu trước khi thử lại.');
+  if (!result.recordset[0].affectedRows)
+    throw httpError(409, 'Đơn hàng vừa được thay đổi. Tải lại dữ liệu trước khi thử lại.');
   res.json({ id, status });
 });
 
@@ -857,8 +986,7 @@ app.post('/api/invoices/:id/pay', async (req, res) => {
   const transaction = new sql.Transaction(pool);
   await transaction.begin();
   try {
-    const invoiceResult = await new sql.Request(transaction)
-      .input('id', sql.VarChar(20), id)
+    const invoiceResult = await new sql.Request(transaction).input('id', sql.VarChar(20), id)
       .query(`
         SELECT h.maHoaDon, h.tongThanhToan, h.trangThai, p.maHV
         FROM dbo.HoaDon h WITH (UPDLOCK, ROWLOCK)
@@ -867,13 +995,18 @@ app.post('/api/invoices/:id/pay', async (req, res) => {
       `);
     if (!invoiceResult.recordset.length) throw httpError(404, 'Không tìm thấy hóa đơn.');
     const invoice = invoiceResult.recordset[0];
-    if (invoice.trangThai === 'Đã thanh toán') throw httpError(409, 'Hóa đơn này đã được thanh toán.');
-    if (method === 'Tài khoản' && !invoice.maHV) throw httpError(409, 'Hóa đơn này không gắn với hội viên.');
+    if (invoice.trangThai === 'Đã thanh toán')
+      throw httpError(409, 'Hóa đơn này đã được thanh toán.');
+    if (method === 'Tài khoản' && !invoice.maHV)
+      throw httpError(409, 'Hóa đơn này không gắn với hội viên.');
     if (method === 'Tài khoản') {
       const memberResult = await new sql.Request(transaction)
         .input('id', sql.VarChar(20), invoice.maHV)
         .query('SELECT soDu FROM dbo.HoiVien WITH (UPDLOCK, ROWLOCK) WHERE maHV = @id');
-      if (!memberResult.recordset.length || Number(memberResult.recordset[0].soDu) < Number(invoice.tongThanhToan)) {
+      if (
+        !memberResult.recordset.length ||
+        Number(memberResult.recordset[0].soDu) < Number(invoice.tongThanhToan)
+      ) {
         throw httpError(409, 'Số dư hội viên không đủ thanh toán hóa đơn.');
       }
       await new sql.Request(transaction)
@@ -887,8 +1020,7 @@ app.post('/api/invoices/:id/pay', async (req, res) => {
       .input('method', sql.NVarChar(30), method)
       .input('memberId', sql.VarChar(20), invoice.maHV)
       .input('amount', sql.Decimal(14, 2), invoice.tongThanhToan)
-      .input('transactionId', sql.VarChar(20), randomId('GD'))
-      .query(`
+      .input('transactionId', sql.VarChar(20), randomId('GD')).query(`
         UPDATE dbo.HoaDon SET trangThai = N'Đã thanh toán', phuongThuc = @method WHERE maHoaDon = @id;
         IF @memberId IS NOT NULL
           INSERT dbo.LichSuGiaoDich (maGD, maHV, loaiGD, soTien, phuongThuc, noiDung)
@@ -905,24 +1037,28 @@ app.post('/api/invoices/:id/pay', async (req, res) => {
 app.use('/api', (req, res) => res.status(404).json({ error: 'API không tồn tại.' }));
 app.use((error, req, res, next) => {
   console.error(error);
-  const status = error instanceof multer.MulterError
-    ? (error.code === 'LIMIT_FILE_SIZE' ? 413 : 400)
-    : Number.isInteger(error.status) ? error.status : 500;
-  const message = error instanceof multer.MulterError
-    ? error.code === 'LIMIT_FILE_SIZE'
-      ? 'Ảnh tải lên không được vượt quá 5 MB.'
-      : 'Chỉ tải lên một ảnh cho mỗi món.'
-    : error.message;
+  const status =
+    error instanceof multer.MulterError
+      ? error.code === 'LIMIT_FILE_SIZE'
+        ? 413
+        : 400
+      : Number.isInteger(error.status)
+        ? error.status
+        : 500;
+  const message =
+    error instanceof multer.MulterError
+      ? error.code === 'LIMIT_FILE_SIZE'
+        ? 'Ảnh tải lên không được vượt quá 5 MB.'
+        : 'Chỉ tải lên một ảnh cho mỗi món.'
+      : error.message;
   res.status(status).json({
-    error: status < 500 ? message : 'Lỗi máy chủ khi xử lý dữ liệu. Kiểm tra log của server.'
+    error: status < 500 ? message : 'Lỗi máy chủ khi xử lý dữ liệu. Kiểm tra log của server.',
   });
 });
 
 async function loadMemberDashboard(memberId) {
   const pool = await poolPromise;
-  const memberResult = await pool.request()
-    .input('memberId', sql.VarChar(20), memberId)
-    .query(`
+  const memberResult = await pool.request().input('memberId', sql.VarChar(20), memberId).query(`
       SELECT maHV AS id, hoTen AS name, soDienThoai AS phone,
              email, soDu AS balance, trangThai AS status
       FROM dbo.HoiVien
@@ -957,12 +1093,12 @@ async function loadMemberDashboard(memberId) {
         WHERE p.maHV = @memberId
       ) recent
       ORDER BY createdAt DESC
-    `)
+    `),
   ]);
   return {
     member: memberResult.recordset[0],
     session: sessionResult.recordset[0] || null,
-    transactions: transactionsResult.recordset
+    transactions: transactionsResult.recordset,
   };
 }
 
@@ -984,10 +1120,16 @@ function cleanPassword(value) {
 
 function deriveMemberPassword(password, salt) {
   return new Promise((resolve, reject) => {
-    crypto.scrypt(password, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (error, derivedKey) => {
-      if (error) reject(error);
-      else resolve(derivedKey);
-    });
+    crypto.scrypt(
+      password,
+      salt,
+      64,
+      { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 },
+      (error, derivedKey) => {
+        if (error) reject(error);
+        else resolve(derivedKey);
+      }
+    );
   });
 }
 
@@ -1040,10 +1182,12 @@ async function isSupportedImage(file) {
     if (file.mimetype === 'image/png') {
       return bytesRead >= 8 && header.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'));
     }
-    return file.mimetype === 'image/webp'
-      && bytesRead >= 12
-      && header.toString('ascii', 0, 4) === 'RIFF'
-      && header.toString('ascii', 8, 12) === 'WEBP';
+    return (
+      file.mimetype === 'image/webp' &&
+      bytesRead >= 12 &&
+      header.toString('ascii', 0, 4) === 'RIFF' &&
+      header.toString('ascii', 8, 12) === 'WEBP'
+    );
   } finally {
     await handle.close();
   }
@@ -1062,6 +1206,29 @@ function cleanTime(value) {
   return `${value}:00`;
 }
 
+async function hasOverlappingRate(request, startsAt, endsAt, excludeId = null) {
+  const result = await request
+    .input('startsAt', sql.Time, startsAt)
+    .input('endsAt', sql.Time, endsAt)
+    .input('excludeId', sql.VarChar(20), excludeId).query(`
+      DECLARE @newStart int = DATEDIFF(MINUTE, CAST('00:00' AS time), @startsAt);
+      DECLARE @newEnd int = DATEDIFF(MINUTE, CAST('00:00' AS time), @endsAt);
+      IF @newEnd <= @newStart SET @newEnd = @newEnd + 1440;
+      SELECT COUNT(*) AS overlapCount
+      FROM dbo.BangGiaKhungGio g
+      CROSS JOIN (VALUES (-1440), (0), (1440)) shifts(offsetMinutes)
+      CROSS APPLY (
+        SELECT DATEDIFF(MINUTE, CAST('00:00' AS time), g.thoiGianBatDau) AS startMinute,
+               DATEDIFF(MINUTE, CAST('00:00' AS time), g.thoiGianKetThuc) AS endMinute
+      ) times
+      WHERE g.dangApDung = 1
+        AND (@excludeId IS NULL OR g.maGia <> @excludeId)
+        AND @newStart < times.endMinute + CASE WHEN times.endMinute <= times.startMinute THEN 1440 ELSE 0 END + shifts.offsetMinutes
+        AND times.startMinute + shifts.offsetMinutes < @newEnd
+    `);
+  return result.recordset[0].overlapCount > 0;
+}
+
 function randomId(prefix) {
   return `${prefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 }
@@ -1075,13 +1242,23 @@ function httpError(status, message) {
 async function start() {
   try {
     const pool = await poolPromise;
+    await pool.request().query(`
+      IF COL_LENGTH(N'dbo.BangGiaKhungGio', N'dangApDung') IS NULL
+      BEGIN
+        ALTER TABLE dbo.BangGiaKhungGio
+        ADD dangApDung BIT NOT NULL CONSTRAINT DF_BangGia_dangApDung DEFAULT (1) WITH VALUES;
+      END;
+    `);
     const check = await pool.request().query('SELECT DB_NAME() AS databaseName');
     app.listen(port, host, () => {
       console.log(`CyberHub running at http://${host}:${port}`);
       console.log(`Connected to SQL Server database: ${check.recordset[0].databaseName}`);
     });
   } catch (error) {
-    console.error('Could not connect to SQL Server. Check DB_SERVER, DB_NAME and Windows permissions.', error);
+    console.error(
+      'Could not connect to SQL Server. Check DB_SERVER, DB_NAME and Windows permissions.',
+      error
+    );
     process.exitCode = 1;
   }
 }
